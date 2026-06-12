@@ -3,6 +3,7 @@ defmodule SymphonyElixir.Config do
   Runtime configuration loaded from `WORKFLOW.md`.
   """
 
+  alias SymphonyElixir.Agent.Plugins
   alias SymphonyElixir.Config.Schema
   alias SymphonyElixir.Workflow
 
@@ -129,7 +130,14 @@ defmodule SymphonyElixir.Config do
         {:error, :missing_linear_project_slug}
 
       true ->
-        :ok
+        validate_agent_plugin(settings)
+    end
+  end
+
+  defp validate_agent_plugin(settings) do
+    case Plugins.resolve(settings) do
+      {:ok, _plugin} -> :ok
+      {:error, reason} -> {:error, reason}
     end
   end
 

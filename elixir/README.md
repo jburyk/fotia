@@ -162,6 +162,64 @@ codex:
 - `server.port` or CLI `--port` enables the optional Phoenix LiveView dashboard and JSON API at
   `/`, `/api/v1/state`, `/api/v1/<issue_identifier>`, and `/api/v1/refresh`.
 
+## Agent plugins
+
+Symphony drives coding agents through a plugin system. Codex is the default; Claude Code and
+OpenCode ship as built-in alternatives, and external plugins can be loaded by module name. Select
+the agent in the `agent` section of `WORKFLOW.md`:
+
+```yaml
+agent:
+  kind: claude_code # codex (default) | claude_code | opencode
+```
+
+or point at a custom plugin module that implements the `SymphonyElixir.Agent.Plugin` behaviour
+(`start_session/2`, `run_turn/4`, `stop_session/1`):
+
+```yaml
+agent:
+  module: MyApp.AgentPlugin
+```
+
+`agent.module` takes precedence over `agent.kind`. Each built-in plugin reads its own
+configuration section:
+
+- `codex`: see the configuration notes above (app-server command, approval policy, sandboxing).
+- `claude_code` runs Claude Code in headless mode (`claude -p` with `stream-json` output), one
+  process per turn, resuming the same Claude session across turns via `--resume`:
+
+  ```yaml
+  claude_code:
+    command: claude # executable or command prefix
+    permission_mode: acceptEdits # passed as --permission-mode; use bypassPermissions for full autonomy
+    allowed_tools: [] # passed as --allowedTools when non-empty
+    extra_args: [] # appended verbatim, e.g. ["--model claude-opus-4-8"]
+    turn_timeout_ms: 3600000
+  ```
+
+- `opencode` runs OpenCode in headless mode (`opencode run`), one process per turn, continuing
+  the workspace's most recent session across turns via `--continue`:
+
+  ```yaml
+  opencode:
+    command: opencode
+    model: anthropic/claude-sonnet-4-6 # optional, passed as --model
+    extra_args: []
+    turn_timeout_ms: 3600000
+  ```
+
+Notes:
+
+- All plugins run inside the per-issue workspace, locally or over SSH workers, and are subject to
+  the same workspace-root path guard.
+- Claude Code and OpenCode enforce permissions through their own configuration
+  (`--permission-mode`/`--allowedTools`, `opencode.json` permissions); the `codex.thread_sandbox`
+  and `codex.turn_sandbox_policy` settings only apply to Codex.
+- The Claude Code plugin reports cumulative token usage per session to the dashboard; the OpenCode
+  plugin streams plain-text output without usage metrics.
+- The CLI plugins inherit the daemon's environment, so make sure the relevant credentials (e.g.
+  `ANTHROPIC_API_KEY` or a logged-in `claude`/`opencode` install) are available to the service.
+
 ## Web dashboard
 
 The observability UI now runs on a minimal Phoenix stack:
