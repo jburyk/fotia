@@ -138,7 +138,11 @@ Notes:
   `git clone ... .` there, along with any other setup commands you need.
 - If a hook needs `mise exec` inside a freshly cloned workspace, trust the repo config and fetch
   the project dependencies in `hooks.after_create` before invoking `mise` later from other hooks.
+- `tracker.kind` selects the issue backend: `linear` (default Linear GraphQL API), `sqlite`
+  (local SQLite database, no external service required), or `memory` (testing only).
 - `tracker.api_key` reads from `LINEAR_API_KEY` when unset or when value is `$LINEAR_API_KEY`.
+- `tracker.database` sets the SQLite database file used when `tracker.kind` is `sqlite`
+  (default: `symphony.db`, relative to the working directory; `~` is expanded).
 - For path values, `~` is expanded to the home directory.
 - For env-backed path values, use `$VAR`. `workspace.root` resolves `$VAR` before path handling,
   while `codex.command` stays a shell command string and any `$VAR` expansion there happens in the
@@ -167,10 +171,50 @@ codex:
 The observability UI now runs on a minimal Phoenix stack:
 
 - LiveView for the dashboard at `/`
+- LiveView for the issue Kanban board at `/board` (SQLite tracker only)
 - JSON API for operational debugging under `/api/v1/*`
 - Bandit as the HTTP server
 - Phoenix dependency static assets for the LiveView client bootstrap
 - Tracker issue identifiers link to the tracker-provided URL when it uses `http` or `https`
+
+## SQLite tracker and Kanban board
+
+Set `tracker.kind: sqlite` to keep issues in a local SQLite database instead of Linear:
+
+```md
+---
+tracker:
+  kind: sqlite
+  database: ~/code/my-repo/symphony.db
+  active_states:
+    - Todo
+    - In Progress
+  terminal_states:
+    - Done
+    - Cancelled
+---
+```
+
+The orchestrator polls the database the same way it polls Linear: issues in `active_states` are
+dispatch candidates, and agent comments and state transitions are written back to the database.
+
+Start Symphony with `--port` and open `/board` to manage issues on a Kanban board:
+
+- One column per configured state (`active_states` followed by `terminal_states`)
+- "New issue" (or a column's `+` button) opens a modal to create an issue with title, description,
+  priority, labels, and state
+- Click a card to edit the issue and read agent comments
+- Drag cards between columns to change an issue's state
+- The board updates live when the orchestrator or another browser session changes issues
+
+Issues are created with sequential `SYM-n` identifiers and a generated branch name. As with
+Linear, an issue is only dispatched when it carries every `tracker.required_labels` entry and
+"Route to Symphony agents" is enabled.
+
+Escript note: SQLite support uses a native library that cannot live inside the escript archive,
+so `mix build` copies the compiled `exqlite` application to `bin/exqlite`. Keep that directory
+next to `bin/symphony` when relocating the escript, or point `SYMPHONY_EXQLITE_DIR` at a
+directory containing exqlite's `ebin` and `priv`.
 
 ## Project Layout
 

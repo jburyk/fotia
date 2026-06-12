@@ -26,6 +26,7 @@ defmodule SymphonyElixir.MixProject do
           SymphonyElixir.StatusDashboard,
           SymphonyElixir.LogFile,
           SymphonyElixir.Workspace,
+          SymphonyElixirWeb.BoardLive,
           SymphonyElixirWeb.DashboardLive,
           SymphonyElixirWeb.Endpoint,
           SymphonyElixirWeb.ErrorHTML,
@@ -70,6 +71,7 @@ defmodule SymphonyElixir.MixProject do
       {:phoenix_html, "~> 4.2"},
       {:phoenix_live_view, "~> 1.1.0"},
       {:req, "~> 0.5"},
+      {:exqlite, "~> 0.34"},
       {:jason, "~> 1.4"},
       {:yaml_elixir, "~> 2.12"},
       {:solid, "~> 1.2"},
@@ -82,9 +84,26 @@ defmodule SymphonyElixir.MixProject do
   defp aliases do
     [
       setup: ["deps.get"],
-      build: ["escript.build"],
+      build: ["escript.build", &copy_exqlite_runtime/1],
       lint: ["specs.check", "credo --strict"]
     ]
+  end
+
+  # Escript archives cannot carry native libraries, so the compiled exqlite
+  # application (ebin + priv with the SQLite NIF) is copied next to the
+  # escript. SymphonyElixir.Tracker.Sqlite.NifLoader picks it up at runtime.
+  defp copy_exqlite_runtime(_args) do
+    source = Path.join([Mix.Project.build_path(), "lib", "exqlite"])
+    target = Path.join("bin", "exqlite")
+
+    File.rm_rf!(target)
+
+    for dir <- ["ebin", "priv"] do
+      File.mkdir_p!(Path.join(target, dir))
+      File.cp_r!(Path.join(source, dir), Path.join(target, dir))
+    end
+
+    Mix.shell().info("Copied exqlite runtime to #{target}")
   end
 
   defp escript do
