@@ -47,6 +47,61 @@ defmodule SymphonyElixir.Tracker.Memory do
     :ok
   end
 
+  @spec create_issue(SymphonyElixir.Tracker.issue_attrs()) :: {:ok, Issue.t()} | {:error, term()}
+  def create_issue(attrs) when is_map(attrs) do
+    case Map.get(attrs, :title) do
+      title when is_binary(title) and title != "" ->
+        sequence = System.unique_integer([:positive, :monotonic])
+
+        issue = %Issue{
+          id: "memory-#{sequence}",
+          identifier: "MEM-#{sequence}",
+          title: title,
+          description: Map.get(attrs, :description),
+          state: Map.get(attrs, :state) || "Todo",
+          labels: [],
+          created_at: DateTime.utc_now(),
+          updated_at: DateTime.utc_now()
+        }
+
+        Application.put_env(:symphony_elixir, :memory_tracker_issues, configured_issues() ++ [issue])
+        send_event({:memory_tracker_issue_created, issue})
+        {:ok, issue}
+
+      _ ->
+        {:error, :missing_title}
+    end
+  end
+
+  @spec update_issue(String.t(), SymphonyElixir.Tracker.issue_attrs()) :: {:ok, Issue.t()} | {:error, term()}
+  def update_issue(issue_id, attrs) when is_binary(issue_id) and is_map(attrs) do
+    case Enum.find(issue_entries(), &(&1.id == issue_id)) do
+      %Issue{} = issue ->
+        updated_issue =
+          issue
+          |> maybe_put(:title, Map.get(attrs, :title))
+          |> maybe_put(:description, Map.get(attrs, :description))
+          |> maybe_put(:state, Map.get(attrs, :state))
+          |> Map.put(:updated_at, DateTime.utc_now())
+
+        updated_issues =
+          Enum.map(configured_issues(), fn
+            %Issue{id: ^issue_id} -> updated_issue
+            other -> other
+          end)
+
+        Application.put_env(:symphony_elixir, :memory_tracker_issues, updated_issues)
+        send_event({:memory_tracker_issue_updated, updated_issue})
+        {:ok, updated_issue}
+
+      nil ->
+        {:error, :issue_not_found}
+    end
+  end
+
+  defp maybe_put(issue, _key, nil), do: issue
+  defp maybe_put(issue, key, value), do: Map.put(issue, key, value)
+
   defp configured_issues do
     Application.get_env(:symphony_elixir, :memory_tracker_issues, [])
   end

@@ -220,6 +220,32 @@ Notes:
 - The CLI plugins inherit the daemon's environment, so make sure the relevant credentials (e.g.
   `ANTHROPIC_API_KEY` or a logged-in `claude`/`opencode` install) are available to the service.
 
+## MCP ticket server
+
+When the HTTP server is enabled (`server.port` or `--port`), Symphony also serves an MCP (Model
+Context Protocol) endpoint at `POST /mcp` (streamable HTTP transport, stateless). It exposes the
+configured tracker as ticket tools, so coding agents and other MCP clients can read, add, and edit
+tickets:
+
+- `list_tickets` — list tickets, optionally filtered by state names (defaults to all configured
+  active and terminal states)
+- `get_ticket` — read one ticket by tracker id
+- `create_ticket` — add a ticket (title, optional description and state)
+- `update_ticket` — edit a ticket's title, description, or state
+
+Example: register it with Claude Code:
+
+```bash
+claude mcp add --transport http symphony-tickets http://127.0.0.1:4000/mcp
+```
+
+Notes:
+
+- Writes go through the same tracker adapter the orchestrator uses: Linear (`issueCreate` /
+  `issueUpdate` mutations against the configured project) or the in-memory tracker.
+- The endpoint has no authentication and shares the dashboard's bind address; keep `server.host`
+  on a loopback or otherwise trusted interface.
+
 ## Web dashboard
 
 The observability UI now runs on a minimal Phoenix stack:

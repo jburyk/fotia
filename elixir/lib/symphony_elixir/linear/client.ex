@@ -184,6 +184,16 @@ defmodule SymphonyElixir.Linear.Client do
     end
   end
 
+  @doc """
+  Normalizes a raw Linear issue node into an `Issue` struct.
+  """
+  @spec normalize_issue_node(map()) :: Issue.t() | nil
+  def normalize_issue_node(issue) when is_map(issue) do
+    normalize_issue(issue, nil)
+  end
+
+  def normalize_issue_node(_issue), do: nil
+
   @doc false
   @spec normalize_issue_for_test(map()) :: Issue.t() | nil
   def normalize_issue_for_test(issue) when is_map(issue) do
