@@ -115,22 +115,31 @@ defmodule SymphonyElixir.Config do
   end
 
   defp validate_semantics(settings) do
-    cond do
-      is_nil(settings.tracker.kind) ->
-        {:error, :missing_tracker_kind}
-
-      settings.tracker.kind not in ["linear", "memory"] ->
-        {:error, {:unsupported_tracker_kind, settings.tracker.kind}}
-
-      settings.tracker.kind == "linear" and not is_binary(settings.tracker.api_key) ->
-        {:error, :missing_linear_api_token}
-
-      settings.tracker.kind == "linear" and not is_binary(settings.tracker.project_slug) ->
-        {:error, :missing_linear_project_slug}
-
-      true ->
-        :ok
+    with :ok <- validate_tracker_kind(settings.tracker) do
+      validate_tracker_settings(settings.tracker)
     end
+  end
+
+  defp validate_tracker_kind(%{kind: nil}), do: {:error, :missing_tracker_kind}
+  defp validate_tracker_kind(%{kind: kind}) when kind in ["linear", "memory", "sqlite"], do: :ok
+  defp validate_tracker_kind(%{kind: kind}), do: {:error, {:unsupported_tracker_kind, kind}}
+
+  defp validate_tracker_settings(%{kind: "linear"} = tracker) do
+    cond do
+      not is_binary(tracker.api_key) -> {:error, :missing_linear_api_token}
+      not is_binary(tracker.project_slug) -> {:error, :missing_linear_project_slug}
+      true -> :ok
+    end
+  end
+
+  defp validate_tracker_settings(%{kind: "sqlite"} = tracker) do
+    if valid_database_path?(tracker.database), do: :ok, else: {:error, :missing_sqlite_database}
+  end
+
+  defp validate_tracker_settings(_tracker), do: :ok
+
+  defp valid_database_path?(database) do
+    is_binary(database) and String.trim(database) != ""
   end
 
   defp format_config_error(reason) do
